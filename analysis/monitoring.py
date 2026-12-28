@@ -1,4 +1,5 @@
 """Read the weekly production series and find when the model went wrong."""
+
 from __future__ import annotations
 
 import csv
@@ -31,8 +32,9 @@ def load_weekly(path: Path) -> list[dict[str, float]]:
         return [{k: float(v) for k, v in row.items()} for row in csv.DictReader(f)]
 
 
-def diagnose(rows: list[dict[str, float]], baseline_weeks: int = 5,
-             min_breaches: int = 2, psi_threshold: float = 0.20) -> Diagnosis:
+def diagnose(
+    rows: list[dict[str, float]], baseline_weeks: int = 5, min_breaches: int = 2, psi_threshold: float = 0.20
+) -> Diagnosis:
     """Earliest review signal = first week where at least `min_breaches`
     watched metrics leave their baseline min/max range in the bad direction.
     Separately, report the first week PSI reaches the documented threshold."""
@@ -45,7 +47,8 @@ def diagnose(rows: list[dict[str, float]], baseline_weeks: int = 5,
     earliest, breaches_at = None, []
     for r in rows[baseline_weeks:]:
         breaches = [
-            m for m, d in WATCHED.items()
+            m
+            for m, d in WATCHED.items()
             if (d == "up" and r[m] > baseline[m][2]) or (d == "down" and r[m] < baseline[m][1])
         ]
         if len(breaches) >= min_breaches:
@@ -64,8 +67,9 @@ def diagnose(rows: list[dict[str, float]], baseline_weeks: int = 5,
     )
 
 
-def excess_wrongful_declines(rows: list[dict[str, float]], baseline_rate: float,
-                             from_week: int, prevalence: float = 0.02) -> int:
+def excess_wrongful_declines(
+    rows: list[dict[str, float]], baseline_rate: float, from_week: int, prevalence: float = 0.02
+) -> int:
     """Legitimate customers declined above the baseline rate since `from_week`."""
     total = 0.0
     for r in rows:

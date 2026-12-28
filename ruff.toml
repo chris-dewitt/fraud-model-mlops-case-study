@@ -1,0 +1,10 @@
+line-length = 110
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "S"]   # S = flake8-bandit security rules
+
+[lint.per-file-ignores]
+"tests/*" = ["S101", "S311"]     # asserts and seeded test RNGs are expected in tests
+"analysis/report.py" = ["E501"]  # long lines are markdown table rows
+"service/app.py" = ["S104"]      # binding all interfaces is intended inside a container

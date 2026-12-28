@@ -1,4 +1,5 @@
 """Guardrails on the Kubernetes manifests: availability and pod security."""
+
 from pathlib import Path
 
 import yaml
@@ -49,3 +50,13 @@ def test_redis_is_internal_only():
 def test_hpa_floor_matches_deployment():
     hpa = next(d for _, d in docs() if d["kind"] == "HorizontalPodAutoscaler")
     assert hpa["spec"]["minReplicas"] == 3
+
+
+def test_metrics_port_is_not_published_by_the_service():
+    svc = next(d for _, d in docs() if d["kind"] == "Service" and d["metadata"]["name"] == "fraud-api")
+    assert {p["targetPort"] for p in svc["spec"]["ports"]} == {"http"}
+
+
+def test_disruption_budget_protects_the_api():
+    pdb = next(d for _, d in docs() if d["kind"] == "PodDisruptionBudget")
+    assert pdb["spec"]["minAvailable"] >= 2

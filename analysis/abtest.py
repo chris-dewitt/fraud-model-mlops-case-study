@@ -1,4 +1,5 @@
 """Champion vs. challenger evaluation: metrics, significance, cost, latency."""
+
 from __future__ import annotations
 
 import math
@@ -72,3 +73,23 @@ def load_arms(cfg: dict) -> dict[str, ArmResult]:
         name: ArmResult(name, a["tp"], a["fp"], n_fraud, n_legit, a["p95_ms"])
         for name, a in cfg["arms"].items()
     }
+
+
+@dataclass(frozen=True)
+class McNemarResult:
+    b: int  # champion caught, challenger missed
+    c: int  # challenger caught, champion missed
+    chi2: float
+    p_value: float
+
+
+def mcnemar_test(b: int, c: int) -> McNemarResult:
+    """McNemar's test with continuity correction for paired outcomes.
+
+    When both models score the SAME transactions, only the discordant pairs
+    (b, c) carry information about which model is better. chi2 has 1 degree of
+    freedom, so p = P(Z^2 > chi2) = 2 * P(Z > sqrt(chi2))."""
+    if b + c == 0:
+        return McNemarResult(b, c, 0.0, 1.0)
+    chi2 = (abs(b - c) - 1) ** 2 / (b + c)
+    return McNemarResult(b, c, chi2, 2 * _normal_sf(math.sqrt(chi2)))

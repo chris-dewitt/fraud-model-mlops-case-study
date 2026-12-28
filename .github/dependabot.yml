@@ -1,0 +1,14 @@
+# Free, built-in dependency updates. Grouped weekly so CI runs once per batch.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      python: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /service
+    schedule: { interval: weekly }

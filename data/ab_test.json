@@ -16,5 +16,11 @@
       "fp": 680,
       "p95_ms": 262
     }
+  },
+  "paired_fraud_outcomes": {
+    "both_caught": 358,
+    "champion_only": 12,
+    "challenger_only": 70,
+    "neither": 60
   }
 }

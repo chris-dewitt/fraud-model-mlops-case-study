@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -28,29 +28,31 @@ def test_ordinary_purchase_is_approved():
 
 
 def test_risky_purchase_declined_with_three_reasons():
-    risky = {**BASE, "amount": 2000, "txns_last_hour": 4, "distance_from_home_km": 1500,
-             "new_device": True}
+    risky = {**BASE, "amount": 2000, "txns_last_hour": 4, "distance_from_home_km": 1500, "new_device": True}
     body = client.post("/predict", json=risky).json()
     assert body["decision"] == "decline"
     assert len(body["top_reasons"]) == 3
     assert all(r["reason"] for r in body["top_reasons"])
 
 
-@pytest.mark.parametrize("bad", [
-    {"amount": -5},
-    {"customer_id": "../../etc"},
-    {"utc_offset_minutes": 5000},
-    {"unexpected_field": 1},
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"amount": -5},
+        {"customer_id": "../../etc"},
+        {"utc_offset_minutes": 5000},
+        {"unexpected_field": 1},
+    ],
+)
 def test_invalid_input_rejected(bad):
     assert client.post("/predict", json={**BASE, **bad}).status_code == 422
 
 
 def test_late_night_uses_cardholder_local_time():
-    ts = datetime(2026, 3, 14, 7, 30, tzinfo=timezone.utc)  # 07:30 UTC
+    ts = datetime(2026, 3, 14, 7, 30, tzinfo=UTC)  # 07:30 UTC
     assert is_late_night(ts, 0) is False
-    assert is_late_night(ts, -300) is True    # 02:30 in UTC-5
-    assert is_late_night(ts, -480) is False   # 23:30 the night before in UTC-8
+    assert is_late_night(ts, -300) is True  # 02:30 in UTC-5
+    assert is_late_night(ts, -480) is False  # 23:30 the night before in UTC-8
 
 
 def test_feature_store_degrades_when_redis_fails():
@@ -59,3 +61,23 @@ def test_feature_store_degrades_when_redis_fails():
             raise ConnectionError("down")
 
     assert FeatureStore(Broken()).profile("c-1").source == "default"
+
+
+def test_predict_updates_metrics():
+    from prometheus_client import REGISTRY
+
+    def count(decision):
+        return (
+            REGISTRY.get_sample_value("fraud_decisions_total", {"decision": decision, "model_version": "v1"})
+            or 0
+        )
+
+    before = count("approve")
+    client.post("/predict", json=BASE)
+    assert count("approve") == before + 1
+    assert REGISTRY.get_sample_value("fraud_predict_seconds_count") >= 1
+
+
+def test_no_openapi_or_docs_exposed():
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == 404

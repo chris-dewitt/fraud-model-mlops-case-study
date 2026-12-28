@@ -49,3 +49,11 @@ def test_ab_arms_and_cost():
 def test_fairness_flags_west_only():
     rates = load_regions(DATA / "fairness_by_region.csv")
     assert [r.region for r in flagged(rates)] == ["West"]
+
+
+def test_paired_outcomes_are_consistent_with_arms():
+    cfg = json.loads((DATA / "ab_test.json").read_text())
+    p = cfg["paired_fraud_outcomes"]
+    assert sum(p.values()) == cfg["n_fraud"]
+    assert p["both_caught"] + p["champion_only"] == cfg["arms"]["champion"]["tp"]
+    assert p["both_caught"] + p["challenger_only"] == cfg["arms"]["challenger"]["tp"]

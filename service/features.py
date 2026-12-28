@@ -1,4 +1,5 @@
 """Customer profile lookup from Redis, with a safe default when unavailable."""
+
 from __future__ import annotations
 
 import logging
@@ -20,16 +21,22 @@ class FeatureStore:
         self._client = client
 
     @classmethod
-    def from_env(cls) -> "FeatureStore":
+    def from_env(cls) -> FeatureStore:
         host = os.getenv("REDIS_HOST")
         if not host:
             return cls(None)
         import redis  # imported lazily so tests and local runs need no Redis
 
-        return cls(redis.Redis(host=host, port=int(os.getenv("REDIS_PORT", "6379")),
-                               password=os.getenv("REDIS_PASSWORD") or None,
-                               socket_timeout=0.05, socket_connect_timeout=0.05,
-                               decode_responses=True))
+        return cls(
+            redis.Redis(
+                host=host,
+                port=int(os.getenv("REDIS_PORT", "6379")),
+                password=os.getenv("REDIS_PASSWORD") or None,
+                socket_timeout=0.05,
+                socket_connect_timeout=0.05,
+                decode_responses=True,
+            )
+        )
 
     def profile(self, customer_id: str) -> Profile:
         if self._client is None:

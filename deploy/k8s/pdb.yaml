@@ -1,0 +1,10 @@
+# Voluntary disruptions (node drains, cluster upgrades) may evict at most one
+# API pod at a time, so the HPA floor of 3 never drops below 2 serving pods.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: fraud-api
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: { app: fraud-api }

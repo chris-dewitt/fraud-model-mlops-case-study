@@ -12,3 +12,21 @@ spec:
         - podSelector: { matchLabels: { app: fraud-api } }
       ports:
         - { protocol: TCP, port: 6379 }
+---
+# API pods: the scoring port is open (it sits behind the load balancer), but the
+# metrics port only accepts scrapes from a namespace labeled for monitoring.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fraud-api-ingress
+spec:
+  podSelector: { matchLabels: { app: fraud-api } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 8000 }
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+      ports:
+        - { protocol: TCP, port: 9090 }

@@ -1,15 +1,27 @@
 """Run the full governance analysis and write reports/results.md.
 
-    python -m analysis.report
+python -m analysis.report
 """
+
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from analysis.abtest import load_arms, two_proportion_test
+from analysis.abtest import load_arms, mcnemar_test, two_proportion_test
+from analysis.calibration import (
+    bayes_threshold,
+    best_threshold,
+    brier,
+    ece,
+    expected_cost,
+    fit_platt,
+    reliability,
+    simulate_scores,
+)
 from analysis.fairness import flagged, load_regions
 from analysis.monitoring import diagnose, excess_wrongful_declines, load_weekly
+from analysis.power import achieved_power, mde, n_per_arm, paired_bootstrap_recall_diff
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -25,53 +37,135 @@ def build() -> str:
     # 1. Monitoring
     rows = load_weekly(DATA / "weekly_metrics.csv")
     dx = diagnose(rows)
-    out += ["## 1. Monitoring diagnosis", "",
-            f"Baseline: weeks 1-{dx.baseline_weeks}.", "",
-            "| Metric | Baseline mean (min-max) | Week 12 |", "|---|---|---|"]
+    out += [
+        "## 1. Monitoring diagnosis",
+        "",
+        f"Baseline: weeks 1-{dx.baseline_weeks}.",
+        "",
+        "| Metric | Baseline mean (min-max) | Week 12 |",
+        "|---|---|---|",
+    ]
     last = rows[-1]
     for m, (mean, lo, hi) in dx.baseline.items():
         out.append(f"| {m} | {mean:.4f} ({lo:.4f}-{hi:.4f}) | {last[m]:.4f} |")
-    excess = excess_wrongful_declines(rows, dx.baseline["wrongful_decline_rate"][0],
-                                      dx.earliest_review_week or 99)
-    out += ["",
-            f"- Earliest review signal: **week {dx.earliest_review_week}** "
-            f"(out of baseline range: {', '.join(dx.breaches_at_earliest)})",
-            f"- PSI >= {dx.psi_threshold:.2f} first reached: **week {dx.psi_threshold_week}** "
-            f"({dx.psi_weeks_above} weeks above, no alert configured)",
-            f"- Gap: {dx.psi_threshold_week - dx.earliest_review_week} weeks",
-            f"- Excess wrongful declines since week {dx.earliest_review_week}: **~{excess:,}**", ""]
+    excess = excess_wrongful_declines(
+        rows, dx.baseline["wrongful_decline_rate"][0], dx.earliest_review_week or 99
+    )
+    out += [
+        "",
+        f"- Earliest review signal: **week {dx.earliest_review_week}** "
+        f"(out of baseline range: {', '.join(dx.breaches_at_earliest)})",
+        f"- PSI >= {dx.psi_threshold:.2f} first reached: **week {dx.psi_threshold_week}** "
+        f"({dx.psi_weeks_above} weeks above, no alert configured)",
+        f"- Gap: {dx.psi_threshold_week - dx.earliest_review_week} weeks",
+        f"- Excess wrongful declines since week {dx.earliest_review_week}: **~{excess:,}**",
+        "",
+    ]
 
     # 2. A/B test
     cfg = json.loads((DATA / "ab_test.json").read_text())
     arms = load_arms(cfg)
     champ, chall = arms["champion"], arms["challenger"]
     cfn, cfp, sla = cfg["cost_false_negative"], cfg["cost_false_positive"], cfg["sla_p95_ms"]
-    out += ["## 2. Champion vs. challenger", "",
-            "| Metric | Champion | Challenger |", "|---|---|---|",
-            f"| Recall | {champ.tp}/{champ.n_fraud} = {pct(champ.recall)} | {chall.tp}/{chall.n_fraud} = {pct(chall.recall)} |",
-            f"| Precision | {champ.tp}/{champ.tp + champ.fp} = {pct(champ.precision)} | {chall.tp}/{chall.tp + chall.fp} = {pct(chall.precision)} |",
-            f"| Wrongful-decline rate | {champ.fp}/{champ.n_legit} = {pct(champ.wrongful_decline_rate, 2)} | {chall.fp}/{chall.n_legit} = {pct(chall.wrongful_decline_rate, 2)} |",
-            f"| Missed fraud | {champ.fn} | {chall.fn} |",
-            f"| Net cost (FN ${cfn}, FP ${cfp}) | ${champ.net_cost(cfn, cfp):,.0f} | ${chall.net_cost(cfn, cfp):,.0f} |",
-            f"| p95 latency (SLA {sla} ms) | {champ.p95_ms:.0f} ms | {chall.p95_ms:.0f} ms |", ""]
+    out += [
+        "## 2. Champion vs. challenger",
+        "",
+        "| Metric | Champion | Challenger |",
+        "|---|---|---|",
+        f"| Recall | {champ.tp}/{champ.n_fraud} = {pct(champ.recall)} | {chall.tp}/{chall.n_fraud} = {pct(chall.recall)} |",
+        f"| Precision | {champ.tp}/{champ.tp + champ.fp} = {pct(champ.precision)} | {chall.tp}/{chall.tp + chall.fp} = {pct(chall.precision)} |",
+        f"| Wrongful-decline rate | {champ.fp}/{champ.n_legit} = {pct(champ.wrongful_decline_rate, 2)} | {chall.fp}/{chall.n_legit} = {pct(chall.wrongful_decline_rate, 2)} |",
+        f"| Missed fraud | {champ.fn} | {chall.fn} |",
+        f"| Net cost (FN ${cfn}, FP ${cfp}) | ${champ.net_cost(cfn, cfp):,.0f} | ${chall.net_cost(cfn, cfp):,.0f} |",
+        f"| p95 latency (SLA {sla} ms) | {champ.p95_ms:.0f} ms | {chall.p95_ms:.0f} ms |",
+        "",
+    ]
     t = two_proportion_test(champ.tp, champ.n_fraud, chall.tp, chall.n_fraud)
     tw = two_proportion_test(champ.fp, champ.n_legit, chall.fp, chall.n_legit)
+    pairs = cfg["paired_fraud_outcomes"]
+    mc = mcnemar_test(pairs["champion_only"], pairs["challenger_only"])
     saving = champ.net_cost(cfn, cfp) - chall.net_cost(cfn, cfp)
-    out += [f"- Recall difference: **{t.diff * 100:+.1f} pp**, z = {t.z:.2f}, "
-            f"p = {t.p_value:.1e}, 95% CI [{t.ci_low * 100:+.1f}, {t.ci_high * 100:+.1f}] pp",
-            f"- Wrongful-decline difference: {tw.diff * 100:+.2f} pp, z = {tw.z:.2f}, p = {tw.p_value:.1e}",
-            f"- Cost saving: **${saving:,.0f}** per {cfg['n_transactions']:,} transactions "
-            f"({saving / champ.net_cost(cfn, cfp):.0%})",
-            f"- Challenger p95 exceeds SLA by {chall.p95_ms - sla:.0f} ms", ""]
+    out += [
+        f"- Recall difference: **{t.diff * 100:+.1f} pp**, z = {t.z:.2f}, "
+        f"p = {t.p_value:.1e}, 95% CI [{t.ci_low * 100:+.1f}, {t.ci_high * 100:+.1f}] pp",
+        f"- Paired McNemar test on the same fraud cases: champion-only {mc.b}, "
+        f"challenger-only {mc.c}, chi2 = {mc.chi2:.1f}, p = {mc.p_value:.1e}",
+        f"- Wrongful-decline difference: {tw.diff * 100:+.2f} pp, z = {tw.z:.2f}, p = {tw.p_value:.1e}",
+        f"- Cost saving: **${saving:,.0f}** per {cfg['n_transactions']:,} transactions "
+        f"({saving / champ.net_cost(cfn, cfp):.0%})",
+        f"- Challenger p95 exceeds SLA by {chall.p95_ms - sla:.0f} ms",
+        "",
+    ]
 
     # 3. Fairness
     regions = load_regions(DATA / "fairness_by_region.csv")
-    out += ["## 3. Challenger wrongful declines by region", "",
-            "| Region | Legit | Wrongful | Rate | Ratio to best |", "|---|---|---|---|---|"]
+    out += [
+        "## 3. Challenger wrongful declines by region",
+        "",
+        "| Region | Legit | Wrongful | Rate | Ratio to best |",
+        "|---|---|---|---|---|",
+    ]
     for r in regions:
         out.append(f"| {r.region} | {r.legit:,} | {r.wrongful} | {pct(r.rate, 2)} | {r.ratio_to_best:.2f}x |")
     bad = flagged(regions)
     out += ["", f"- Regions over the 1.25x limit: {', '.join(r.region for r in bad) or 'none'}", ""]
+
+    # 4. Statistical rigor
+    p1, p2 = champ.recall, chall.recall
+    boot = paired_bootstrap_recall_diff(
+        pairs["both_caught"], pairs["champion_only"], pairs["challenger_only"], pairs["neither"]
+    )
+    prev = cfg["n_fraud"] / cfg["n_transactions"]
+    need3 = n_per_arm(p1, p1 + 0.03)
+    weekly_volume = sum(r["transactions"] for r in rows[-4:]) / 4
+    out += [
+        "## 4. Power and uncertainty",
+        "",
+        f"- Power of the shadow test ({champ.n_fraud} fraud cases) to detect the observed gap: "
+        f"**{achieved_power(p1, p2, champ.n_fraud):.1%}**",
+        f"- Minimum detectable recall gain at 80% power: **{mde(p1, champ.n_fraud) * 100:.1f} pp**",
+        f"- Fraud cases per arm to detect a 3 pp gain: **{need3:,}** "
+        f"(~{need3 / prev:,.0f} transactions, ~{need3 / prev / weekly_volume:.1f} weeks of traffic)",
+        f"- Paired bootstrap 95% CI for the recall gain ({boot.reps:,} resamples): "
+        f"**[{boot.low * 100:+.1f}, {boot.high * 100:+.1f}] pp** "
+        f"(unpooled Wald: [{t.ci_low * 100:+.1f}, {t.ci_high * 100:+.1f}] pp)",
+        "",
+    ]
+
+    # 5. Calibration and threshold (separate simulated scoring set)
+    all_scores, all_labels = simulate_scores()
+    half = len(all_labels) // 2  # fit the calibrator on one half, evaluate on the other
+    platt = fit_platt(all_scores[:half], all_labels[:half])
+    scores, labels = all_scores[half:], all_labels[half:]
+    cal = [platt(x) for x in scores]
+    bt = bayes_threshold(cfn, cfp)
+    out += [
+        "## 5. Calibration and cost-optimal threshold",
+        "",
+        f"Simulated scoring set: Platt scaler fit on {half:,} transactions; all figures below are on "
+        f"the other {len(labels):,} ({sum(labels):,} fraud). Fit: a = {platt.a:.3f}, b = {platt.b:.3f}.",
+        "",
+        "| Scores | Brier | ECE | Cost at 0.5 | Cost at Bayes threshold "
+        f"({bt:.4f}) | Empirical best threshold (cost) |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, sc in (("Raw model", scores), ("Platt-calibrated", cal)):
+        bt_best, c_best = best_threshold(sc, labels, cfn, cfp)
+        out.append(
+            f"| {name} | {brier(sc, labels):.5f} | {ece(sc, labels):.4f} | "
+            f"${expected_cost(sc, labels, 0.5, cfn, cfp):,.0f} | "
+            f"${expected_cost(sc, labels, bt, cfn, cfp):,.0f} | {bt_best:.3f} (${c_best:,.0f}) |"
+        )
+    out += [
+        "",
+        "Reliability (calibrated, equal-count bins, top 3 risk bins):",
+        "",
+        "| Score range | Mean score | Observed fraud rate |",
+        "|---|---|---|",
+    ]
+    for b in reliability(cal, labels)[-3:]:
+        out.append(f"| {b.lo:.3f}-{b.hi:.3f} | {b.mean_score:.3f} | {b.fraud_rate:.3f} |")
+    out.append("")
     return "\n".join(out)
 
 

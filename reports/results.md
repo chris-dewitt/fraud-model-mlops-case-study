@@ -29,6 +29,7 @@ Baseline: weeks 1-5.
 | p95 latency (SLA 250 ms) | 183 ms | 262 ms |
 
 - Recall difference: **+11.6 pp**, z = 4.57, p = 4.9e-06, 95% CI [+6.7, +16.5] pp
+- Paired McNemar test on the same fraud cases: champion-only 12, challenger-only 70, chi2 = 39.6, p = 3.1e-10
 - Wrongful-decline difference: -1.85 pp, z = -10.86, p = 1.7e-27
 - Cost saving: **$39,720** per 25,000 transactions (43%)
 - Challenger p95 exceeds SLA by 12 ms
@@ -43,3 +44,27 @@ Baseline: weeks 1-5.
 | West | 6,125 | 260 | 4.24% | 1.86x |
 
 - Regions over the 1.25x limit: West
+
+## 4. Power and uncertainty
+
+- Power of the shadow test (500 fraud cases) to detect the observed gap: **99.6%**
+- Minimum detectable recall gain at 80% power: **7.4 pp**
+- Fraud cases per arm to detect a 3 pp gain: **3,226** (~161,300 transactions, ~3.2 weeks of traffic)
+- Paired bootstrap 95% CI for the recall gain (10,000 resamples): **[+8.2, +15.2] pp** (unpooled Wald: [+6.7, +16.5] pp)
+
+## 5. Calibration and cost-optimal threshold
+
+Simulated scoring set: Platt scaler fit on 12,500 transactions; all figures below are on the other 12,500 (244 fraud). Fit: a = 0.658, b = -1.248.
+
+| Scores | Brier | ECE | Cost at 0.5 | Cost at Bayes threshold (0.0625) | Empirical best threshold (cost) |
+|---|---|---|---|---|---|
+| Raw model | 0.01950 | 0.0142 | $107,100 | $92,160 | 0.100 ($86,670) |
+| Platt-calibrated | 0.01805 | 0.0032 | $109,800 | $86,820 | 0.065 ($87,060) |
+
+Reliability (calibrated, equal-count bins, top 3 risk bins):
+
+| Score range | Mean score | Observed fraud rate |
+|---|---|---|
+| 0.024-0.038 | 0.030 | 0.026 |
+| 0.038-0.063 | 0.049 | 0.040 |
+| 0.063-0.307 | 0.105 | 0.101 |

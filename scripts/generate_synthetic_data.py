@@ -6,6 +6,7 @@ so the weekly series are internally consistent (alerts = TP + FP).
 
     python scripts/generate_synthetic_data.py
 """
+
 from __future__ import annotations
 
 import csv
@@ -41,6 +42,9 @@ AB_TEST = {
         "champion": {"tp": 370, "fp": 1134, "p95_ms": 183},
         "challenger": {"tp": 428, "fp": 680, "p95_ms": 262},
     },
+    # Per-fraud-case agreement between the two models (sums to n_fraud and
+    # reproduces each arm's TP). Needed for the paired McNemar test.
+    "paired_fraud_outcomes": {"both_caught": 358, "champion_only": 12, "challenger_only": 70, "neither": 60},
 }
 
 # Challenger false positives by region (legitimate transactions split evenly).
@@ -56,14 +60,23 @@ def main() -> None:
     DATA.mkdir(exist_ok=True)
     with open(DATA / "weekly_metrics.csv", "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["week", "transactions", "recall", "precision", "alert_rate",
-                    "wrongful_decline_rate", "psi", "p95_latency_ms"])
+        w.writerow(
+            [
+                "week",
+                "transactions",
+                "recall",
+                "precision",
+                "alert_rate",
+                "wrongful_decline_rate",
+                "psi",
+                "p95_latency_ms",
+            ]
+        )
         for week, recall, precision, prev, psi, p95, volume in WEEKS:
-            tp_rate = recall * prev                 # caught fraud / all transactions
-            alert_rate = tp_rate / precision        # (TP + FP) / all transactions
+            tp_rate = recall * prev  # caught fraud / all transactions
+            alert_rate = tp_rate / precision  # (TP + FP) / all transactions
             wrongful = (alert_rate - tp_rate) / (1 - prev)  # FP / legitimate
-            w.writerow([week, volume, recall, precision, round(alert_rate, 4),
-                        round(wrongful, 4), psi, p95])
+            w.writerow([week, volume, recall, precision, round(alert_rate, 4), round(wrongful, 4), psi, p95])
     (DATA / "ab_test.json").write_text(json.dumps(AB_TEST, indent=2) + "\n")
     with open(DATA / "fairness_by_region.csv", "w", newline="") as f:
         w = csv.writer(f)

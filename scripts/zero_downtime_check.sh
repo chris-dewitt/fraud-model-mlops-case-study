@@ -7,10 +7,11 @@
 set -euo pipefail
 NEW_IMAGE="${1:?usage: $0 <new-image>}"
 PROBE=rollout-probe
+DURATION="${DURATION:-150}"   # seconds of traffic; must outlast the rollout
 
 kubectl delete pod "$PROBE" --ignore-not-found >/dev/null
-kubectl run "$PROBE" --image=curlimages/curl:8.12.1 --restart=Never --command -- \
-  sh -c 'ok=0; fail=0; end=$(( $(date +%s) + 90 ));
+kubectl run "$PROBE" --image=curlimages/curl:8.12.1 --restart=Never --env="DURATION=${DURATION}" --command -- \
+  sh -c 'ok=0; fail=0; end=$(( $(date +%s) + ${DURATION} ));
          while [ "$(date +%s)" -lt "$end" ]; do
            if curl -fsS -m 2 http://fraud-api/health >/dev/null; then ok=$((ok+1)); else fail=$((fail+1)); fi
            sleep 0.1
@@ -20,6 +21,6 @@ kubectl wait --for=condition=Ready pod/"$PROBE" --timeout=60s >/dev/null
 kubectl set image deployment/fraud-api api="$NEW_IMAGE"
 kubectl rollout status deployment/fraud-api --timeout=180s
 
-kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/"$PROBE" --timeout=120s >/dev/null
+kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/"$PROBE" --timeout=$((DURATION + 60))s >/dev/null
 kubectl logs "$PROBE"
 kubectl delete pod "$PROBE" >/dev/null

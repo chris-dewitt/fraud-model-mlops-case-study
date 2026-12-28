@@ -1,4 +1,5 @@
 """Wrongful-decline disparity by region for the challenger model."""
+
 from __future__ import annotations
 
 import csv
@@ -17,8 +18,10 @@ class RegionRate:
 
 def load_regions(path: Path) -> list[RegionRate]:
     with open(path, newline="") as f:
-        raw = [(r["region"], int(r["legit_transactions"]), int(r["wrongful_declines"]))
-               for r in csv.DictReader(f)]
+        raw = [
+            (r["region"], int(r["legit_transactions"]), int(r["wrongful_declines"]))
+            for r in csv.DictReader(f)
+        ]
     best = min(w / n for _, n, w in raw)
     return [RegionRate(reg, n, w, w / n, (w / n) / best) for reg, n, w in raw]
 

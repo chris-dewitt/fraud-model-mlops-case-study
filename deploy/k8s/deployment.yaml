@@ -17,7 +17,15 @@ spec:
   template:
     metadata:
       labels: { app: fraud-api }
+      annotations:                          # read by Prometheus' kubernetes_sd pod discovery
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
     spec:
+      topologySpreadConstraints:            # prefer one replica per node, so a node loss
+        - maxSkew: 1                        # takes out one pod, not all three
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: fraud-api } }
       automountServiceAccountToken: false   # the API never talks to the Kubernetes API
       terminationGracePeriodSeconds: 30
       securityContext:
@@ -30,7 +38,9 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - { name: http, containerPort: 8000 }
+            - { name: metrics, containerPort: 9090 }   # NOT listed in the Service: internal only
           env:
+            - { name: METRICS_PORT, value: "9090" }
             - { name: REDIS_HOST, value: redis }
             - { name: REDIS_PORT, value: "6379" }   # overrides the tcp:// value service links inject
             - name: MODEL_VERSION
