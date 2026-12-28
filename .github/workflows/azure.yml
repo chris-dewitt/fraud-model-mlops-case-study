@@ -13,7 +13,7 @@ on:
         options: [deploy, teardown]
         default: deploy
       image:
-        description: "Image pinned by digest (from the publish-image summary): ghcr.io/...@sha256:..."
+        description: "Image pinned by digest (from the ci publish job summary): ghcr.io/...@sha256:..."
         required: false
       allowed_cidr:
         description: "Optional caller allow-list, e.g. 203.0.113.7/32 (empty = public)"
