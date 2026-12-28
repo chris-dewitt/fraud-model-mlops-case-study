@@ -62,3 +62,7 @@ Deploy to Minikube (needs `minikube` and `kubectl`):
 - **Health checks avoid dependencies.** Probes hit `/health`, which makes no external calls, and the API falls back to a default profile when Redis is down, so a feature-store outage doesn't cascade into pod restarts.
 - **Security by default.** Non-root, read-only containers with all capabilities dropped; Redis is reachable only from API pods; input is strictly validated. Tests fail if a manifest regresses. See [docs/platform.md](docs/platform.md).
 - **Thresholds come from the data.** Each alert in [docs/monitoring-controls.md](docs/monitoring-controls.md) sits just outside the baseline's normal range, and the back-test shows they fire in weeks 6-7 instead of after customers complain.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
