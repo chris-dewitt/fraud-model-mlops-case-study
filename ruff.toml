@@ -1,5 +1,5 @@
 line-length = 110
-target-version = "py312"
+target-version = "py315"   # matches service/Dockerfile
 
 [lint]
 select = ["E", "F", "I", "B", "UP", "S"]   # S = flake8-bandit security rules

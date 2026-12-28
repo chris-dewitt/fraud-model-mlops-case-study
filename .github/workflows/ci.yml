@@ -1,18 +1,26 @@
 name: ci
 
+# quality -> e2e -> publish, all on the same commit in one run.
+# The image is only pushed and attested if every test job passed, so a
+# signed image always means "this exact commit passed CI". Pull requests
+# and branches other than main never publish, and a manual run goes through
+# the same test jobs first: there is no way to publish around them.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
 
-# Least privilege: no job can write to the repository or packages.
+# Least privilege: read-only by default. Only the publish job gets write
+# permissions, and only for packages and attestations.
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs to save minutes, but never cancel a run on
+  # main: it may be halfway through pushing and attesting an image.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Third-party actions are pinned to full commit SHAs (tags can be moved).
 # Dependabot keeps the pins current.
@@ -26,7 +34,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.15"   # must match the FROM line in service/Dockerfile
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - run: pip install -r requirements-dev.txt
@@ -98,3 +106,62 @@ jobs:
           kubectl get all -o wide
           kubectl describe pods
           kubectl get events --sort-by=.lastTimestamp | tail -40
+
+  publish:
+    name: publish image (main only)
+    needs: [quality, e2e]
+    # Push to main, or a manual run on main. Never a pull request, never another branch.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write      # push to ghcr.io/<owner>/<repo>
+      id-token: write      # keyless signing of the provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/fraud-api"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build -f service/Dockerfile \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            -t "$image:${GITHUB_SHA::12}" .
+
+      - name: Push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:${GITHUB_SHA::12}"
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:${GITHUB_SHA::12}" | cut -d@ -f2)"
+          echo "DIGEST=$digest" >> "$GITHUB_ENV"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+          push-to-registry: true
+
+      - name: Log out of the registry
+        if: always()
+        run: docker logout ghcr.io
+
+      - name: Summary
+        run: |
+          {
+            echo "### Image published"
+            echo
+            echo "Commit \`${GITHUB_SHA}\` passed the quality and e2e jobs in this run. Deploy with:"
+            echo
+            echo '```'
+            echo "$IMAGE@$DIGEST"
+            echo '```'
+            echo
+            echo "Verify provenance: \`gh attestation verify oci://$IMAGE@$DIGEST -R $GITHUB_REPOSITORY\`"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -4,7 +4,7 @@ An optional add-on that deploys the scoring API to **Azure Container Apps** on t
 
 ```mermaid
 flowchart LR
-    dev[GitHub Actions<br/>publish-image] -->|push + provenance| ghcr[(GHCR<br/>public image)]
+    dev[GitHub Actions ci<br/>publish job, after tests] -->|push + provenance| ghcr[(GHCR<br/>public image)]
     gh[GitHub Actions<br/>azure workflow] -->|OIDC token, no secret| entra[Entra ID<br/>federated credential]
     entra -->|Contributor on one resource group| rg
     subgraph rg[Resource group rg-fraud-api-demo]
@@ -48,7 +48,7 @@ flowchart LR
 | Optional caller allow-list | `allowedCidr` limits ingress to one IP range (for example, your own address while presenting). |
 | No CORS | No CORS policy is configured, so browsers on other sites can't call the API. |
 | Immutable images | Deploys require `image@sha256:…`. Tags are refused by the script and the workflow, so Azure runs exactly the bytes CI built. |
-| Supply-chain provenance | `publish-image` attaches a signed SLSA provenance attestation. Verify with `gh attestation verify`. |
+| Supply-chain provenance | CI's publish job runs only after the quality and e2e jobs pass on the same commit, then attaches a signed SLSA provenance attestation. Verify with `gh attestation verify`. |
 | No registry credentials | The image is public, so the app stores no pull secret. |
 | Injection-safe workflow | Workflow inputs reach the shell as environment variables and are checked against strict patterns before use. |
 | No keys in templates | Log Analytics is wired up through diagnostic settings, so no workspace shared key appears in the template or deployment history. |
@@ -60,7 +60,7 @@ flowchart LR
 
 Prerequisites: the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) and `az login`.
 
-1. **Get an image digest.** Run the `publish-image` workflow (Actions → publish-image → Run workflow) and copy the `ghcr.io/…@sha256:…` reference from its summary. If the package page shows it as private, set it to public under the package's settings.
+1. **Get an image digest.** Every push to `main` that passes CI publishes an image. Open the latest green **ci** run on `main` (or start one with Actions → ci → Run workflow on `main`) and copy the `ghcr.io/…@sha256:…` reference from the publish job's summary. If the package page shows it as private, set it to public under the package's settings.
 
 2. **Deploy.** Setting `BUDGET_EMAIL` is strongly recommended. It stays on your machine and is never committed.
 
