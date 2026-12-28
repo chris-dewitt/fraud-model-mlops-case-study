@@ -1,0 +1,20 @@
+{
+  "description": "Shadow A/B: both models scored the same evaluation set.",
+  "n_transactions": 25000,
+  "n_fraud": 500,
+  "sla_p95_ms": 250,
+  "cost_false_negative": 450,
+  "cost_false_positive": 30,
+  "arms": {
+    "champion": {
+      "tp": 370,
+      "fp": 1134,
+      "p95_ms": 183
+    },
+    "challenger": {
+      "tp": 428,
+      "fp": 680,
+      "p95_ms": 262
+    }
+  }
+}

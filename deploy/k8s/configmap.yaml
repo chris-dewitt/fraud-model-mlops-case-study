@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fraud-api-config
+data:
+  MODEL_VERSION: "v1"
+  DECLINE_THRESHOLD: "0.5"

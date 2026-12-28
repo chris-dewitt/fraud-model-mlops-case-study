@@ -1,0 +1,65 @@
+# Fraud API: 3 replicas, hardened pod, probes on /health, zero-downtime rollout.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fraud-api
+  labels: { app: fraud-api }
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5          # keep old ReplicaSets for `kubectl rollout undo`
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                  # start one extra pod first...
+      maxUnavailable: 0            # ...and never drop below 3 ready pods
+  selector:
+    matchLabels: { app: fraud-api }
+  template:
+    metadata:
+      labels: { app: fraud-api }
+    spec:
+      automountServiceAccountToken: false   # the API never talks to the Kubernetes API
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          image: fraud-api:v1               # replace with your registry image, pinned by tag or digest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8000 }
+          env:
+            - { name: REDIS_HOST, value: redis }
+            - { name: REDIS_PORT, value: "6379" }   # overrides the tcp:// value service links inject
+            - name: MODEL_VERSION
+              valueFrom: { configMapKeyRef: { name: fraud-api-config, key: MODEL_VERSION } }
+            - name: DECLINE_THRESHOLD
+              valueFrom: { configMapKeyRef: { name: fraud-api-config, key: DECLINE_THRESHOLD } }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits:   { cpu: 250m, memory: 192Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          startupProbe:                      # tolerate slow model loading
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:                    # only route traffic to warm pods
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:                     # restart a hung process
+            httpGet: { path: /health, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 2
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              # Endpoint removal propagates after SIGTERM is sent; a short pause lets
+              # in-flight and already-routed requests finish instead of being dropped.
+              exec: { command: ["sh", "-c", "sleep 5"] }

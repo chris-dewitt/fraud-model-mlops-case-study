@@ -1,0 +1,17 @@
+# Scale on CPU (percent of the 100m request). Needs metrics-server.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: fraud-api
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: fraud-api }
+  minReplicas: 3
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 40 }
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120   # wait 2 minutes of low load before removing pods

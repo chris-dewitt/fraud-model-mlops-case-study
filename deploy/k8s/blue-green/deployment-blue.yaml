@@ -1,0 +1,37 @@
+# Blue track (v1). Both tracks run side by side; the Service selector picks one.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fraud-api-blue
+  labels: { app: fraud-api-bg, track: blue }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: fraud-api-bg, track: blue }
+  template:
+    metadata:
+      labels: { app: fraud-api-bg, track: blue }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          image: fraud-api:v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8000 }
+          env:
+            - { name: MODEL_VERSION, value: "v1" }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits:   { cpu: 250m, memory: 192Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5

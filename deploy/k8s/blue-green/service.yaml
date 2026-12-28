@@ -1,0 +1,11 @@
+# Traffic goes to whichever track the selector names. Flip it with
+# scripts/bluegreen_switch.sh; flipping back is the rollback.
+apiVersion: v1
+kind: Service
+metadata:
+  name: fraud-api-bg
+spec:
+  type: ClusterIP
+  selector: { app: fraud-api-bg, track: blue }
+  ports:
+    - { name: http, port: 80, targetPort: http }

@@ -1,0 +1,11 @@
+{
+  "transaction_id": "demo-0001",
+  "customer_id": "cust-001",
+  "amount": 1250.0,
+  "timestamp": "2026-03-14T07:40:00Z",
+  "utc_offset_minutes": -480,
+  "txns_last_hour": 3,
+  "distance_from_home_km": 900,
+  "merchant_risk": 0.35,
+  "new_device": true
+}

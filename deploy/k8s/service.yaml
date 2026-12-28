@@ -1,0 +1,11 @@
+# Public entry point. On Minikube use `minikube tunnel` or `kubectl port-forward`.
+apiVersion: v1
+kind: Service
+metadata:
+  name: fraud-api
+  labels: { app: fraud-api }
+spec:
+  type: LoadBalancer
+  selector: { app: fraud-api }
+  ports:
+    - { name: http, port: 80, targetPort: http }
