@@ -26,6 +26,7 @@ A card-not-present fraud scoring system and the governance process around it: wh
 10. [Cost](#10-cost)
 11. [Limitations and future work](#11-limitations-and-future-work)
 12. [Function reference](#12-function-reference)
+13. [Azure deployment](#13-azure-deployment)
 
 ---
 
@@ -690,3 +691,25 @@ flowchart LR
 | | `best_threshold` | `(scores, labels, cost_fn, cost_fp) -> (t, cost)` | Empirical grid search |
 | `analysis.fairness` | `load_regions`, `flagged` | `(path)`, `(rates, max_ratio=1.25)` | Per-region false-positive ratios |
 | `analysis.report` | `build` | `() -> str` | Runs everything and renders `reports/results.md` |
+
+---
+
+## 13. Azure deployment
+
+The same image runs on **Azure Container Apps** (consumption plan), defined in `infra/azure/main.bicep`. The full guide is in [azure.md](azure.md).
+
+| Decision | Choice | Why |
+|---|---|---|
+| Compute | Container Apps, not AKS | AKS needs at least one VM node running around the clock (about \$30 a month of credit). Container Apps is serverless, scales to zero and has a monthly free grant. Probes, revisions and HTTP autoscaling carry over directly from the Kubernetes design. |
+| Scaling | `minReplicas: 0`, `maxReplicas: 3`, 50 concurrent requests per replica | Zero idle cost and a hard ceiling on spend. The trade-off is a cold start of a few seconds after an idle period. |
+| Registry | Public GHCR, pinned by digest | Free (ACR Basic is about \$5 a month), needs no pull secret, and the digest guarantees Azure runs the exact bytes CI tested. |
+| Provenance | `actions/attest-build-provenance` | A signed SLSA statement linking the image digest to the commit and workflow run that built it. |
+| Auth from CI | OIDC federated credential | No client secret to store, leak or rotate. Trust is limited to one repository's `azure` environment, which can require human approval. |
+| Authorization | Contributor on one resource group | The deploy identity can't affect anything else in the subscription. Subscription-level steps (provider registration, group creation) happen once, in a human-run setup script. |
+| Rollout model | `activeRevisionsMode: Multiple` | Traffic weights between revisions give canary (90/10) and instant rollback, the Azure equivalent of the blue-green manifests in 5.6. |
+| Teardown | Complete-mode deployment of an empty template | Deletes every resource in the group while keeping the group and its role assignment, so the CI identity can tear down without being able to recreate permissions. |
+| Logging | Off by default; when on, through diagnostic settings with a 0.1 GB/day cap | No workspace keys in templates, and a hard bound on ingestion cost. |
+| Feature store | Not deployed | Azure Cache for Redis has no free tier. The API's designed fallback (3.6) keeps `/predict` working, and `profile_source: "default"` in responses makes that visible. |
+
+CI checks every Bicep file compiles (`az bicep build`) and every script passes `shellcheck`.
+

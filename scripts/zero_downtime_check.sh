@@ -10,6 +10,7 @@ PROBE=rollout-probe
 DURATION="${DURATION:-150}"   # seconds of traffic; must outlast the rollout
 
 kubectl delete pod "$PROBE" --ignore-not-found >/dev/null
+# shellcheck disable=SC2016  # the loop is expanded inside the probe pod, not here
 kubectl run "$PROBE" --image=curlimages/curl:8.12.1 --restart=Never --env="DURATION=${DURATION}" --command -- \
   sh -c 'ok=0; fail=0; end=$(( $(date +%s) + ${DURATION} ));
          while [ "$(date +%s)" -lt "$end" ]; do

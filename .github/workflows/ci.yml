@@ -34,6 +34,10 @@ jobs:
         run: ruff check . && ruff format --check .
       - name: Known-vulnerability audit of pinned dependencies
         run: pip-audit -r requirements-dev.txt
+      - name: Lint shell scripts and Azure Bicep templates
+        run: |
+          shellcheck scripts/*.sh infra/azure/*.sh
+          for f in infra/azure/*.bicep; do az bicep build --file "$f" --stdout > /dev/null; done
       - name: Synthetic data is reproducible
         run: python scripts/generate_synthetic_data.py && git diff --exit-code data/
       - name: Report is reproducible
