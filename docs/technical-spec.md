@@ -184,10 +184,7 @@ def is_late_night(ts: datetime, utc_offset_minutes: int) -> bool:
 ```python
 def top_reasons(self, k: int = 3) -> list[dict[str, object]]:
     ranked = sorted(self.contributions.items(), key=lambda kv: kv[1], reverse=True)
-    return [
-        {"feature": f, "contribution": round(c, 3), "reason": REASONS[f]}
-        for f, c in ranked[:k] if c > 0
-    ]
+    return [{"feature": f, "contribution": round(c, 3), "reason": REASONS[f]} for f, c in ranked[:k] if c > 0]
 ```
 
 - The **top 3 positive contributions** are the features that pushed the score toward decline. Negative contributions are never offered as reasons.
@@ -381,9 +378,9 @@ All analytics use only the standard library. Each function is small enough to ch
 `scripts/generate_synthetic_data.py` writes the three datasets. Instead of inventing every column independently, it derives them from recall, precision and prevalence, so the series are **internally consistent**:
 
 ```python
-tp_rate    = recall * prev                       # caught fraud / all transactions
-alert_rate = tp_rate / precision                 # (TP + FP) / all transactions
-wrongful   = (alert_rate - tp_rate) / (1 - prev) # FP / legitimate transactions
+tp_rate = recall * prev  # caught fraud / all transactions
+alert_rate = tp_rate / precision  # (TP + FP) / all transactions
+wrongful = (alert_rate - tp_rate) / (1 - prev)  # FP / legitimate transactions
 ```
 
 Without this, a dataset could claim a precision that contradicts its own alert and decline rates. CI regenerates the data and fails if the files change (`git diff --exit-code data/`).
@@ -466,8 +463,12 @@ def paired_bootstrap_recall_diff(both, a_only, b_only, neither, reps=10_000, see
     cells = [0] * both + [-1] * a_only + [1] * b_only + [0] * neither
     rng = random.Random(seed)
     diffs = sorted(sum(rng.choices(cells, k=n)) / n for _ in range(reps))
-    return BootstrapCI(estimate=(b_only - a_only) / n,
-                       low=diffs[int(0.025 * reps)], high=diffs[int(0.975 * reps) - 1], reps=reps)
+    return BootstrapCI(
+        estimate=(b_only - a_only) / n,
+        low=diffs[int(0.025 * reps)],
+        high=diffs[int(0.975 * reps) - 1],
+        reps=reps,
+    )
 ```
 
 Each fraud case is encoded as its contribution to the recall difference (+1, -1 or 0) and resampled *as a unit*, which preserves the pairing. Result: **[+8.2, +15.2] pp**, about 30% narrower than the unpaired Wald interval because it accounts for the correlation between models. It's seeded, so it's reproducible; a test asserts that.
@@ -479,7 +480,7 @@ $$n = \frac{\left[z_{1-\alpha/2}\sqrt{2\bar p\bar q} + z_{1-\beta}\sqrt{p_1q_1+p
 ```python
 def n_per_arm(p1, p2, alpha=0.05, power=0.80) -> int: ...
 def achieved_power(p1, p2, n, alpha=0.05) -> float: ...
-def mde(p1, n, alpha=0.05, power=0.80) -> float: ...   # bisection on achieved_power
+def mde(p1, n, alpha=0.05, power=0.80) -> float: ...  # bisection on achieved_power
 ```
 
 | Question | Answer |
