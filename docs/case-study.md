@@ -38,7 +38,8 @@ Shadow A/B: both models scored the same 25,000 transactions (500 fraud). The cha
 | Net cost (missed fraud $450, wrongful decline $30) | $92,520 | **$52,800** |
 | p95 latency (SLA 250 ms) | 183 ms | **262 ms (over by 12 ms)** |
 
-- **Significance:** recall difference +11.6 pp, two-proportion z = 4.57, p ~ 5e-6, 95% CI [+6.7, +16.5] pp. The interval excludes zero. (A paired McNemar test fits a same-sample comparison better, but it needs per-transaction outcomes; with z = 4.6 the conclusion would not change.)
+- **Significance:** recall difference +11.6 pp, two-proportion z = 4.57, p ~ 5e-6, 95% CI [+6.7, +16.5] pp. Because both models scored the same cases, the paired McNemar test is the more appropriate (and more powerful) check: 70 fraud cases only the challenger caught vs. 12 only the champion caught, chi2 = 39.6, p ~ 3e-10. A paired bootstrap gives a tighter 95% CI of [+8.2, +15.2] pp.
+- **Was the test big enough?** With 500 fraud cases it had 99.6% power for the observed gap, but it could only reliably detect gains of 7.4 pp or more. Confirming a 3 pp gain would take ~3,200 fraud cases per arm, about 3 weeks of shadow traffic, so the promotion policy sets shadow duration from a power calculation.
 - **Cost:** the challenger saves $39,720 per 25,000 transactions (43%), or about **$80,000 and ~900 fewer wrongful declines per week** at production volume.
 - **Latency:** the one blocker. A 12 ms overrun is fixable with more CPU per pod, caching or model compression, but the SLA is a hard requirement, so it gates full rollout.
 

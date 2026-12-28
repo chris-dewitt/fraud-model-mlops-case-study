@@ -1,5 +1,7 @@
 # Serving platform: design notes
 
+Short version. The full rationale, with code, is in [technical-spec.md](technical-spec.md#5-kubernetes-platform).
+
 The scoring API runs on Kubernetes with three replicas behind a load balancer, a Redis feature store and CPU-based autoscaling. Manifests are in [`deploy/k8s/`](../deploy/k8s).
 
 ## Zero-downtime updates

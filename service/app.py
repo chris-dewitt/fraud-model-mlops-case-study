@@ -11,10 +11,9 @@ import logging
 import os
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime
 
 from fastapi import FastAPI
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from service.features import FeatureStore
 from service.metrics import DECISIONS, LATENCY, MODEL_INFO, PROFILE_FALLBACK, SCORE
@@ -55,7 +54,7 @@ class Transaction(BaseModel):
     transaction_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     customer_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     amount: float = Field(gt=0, le=1_000_000)
-    timestamp: datetime
+    timestamp: AwareDatetime  # naive times are rejected: "late night" needs a real instant
     utc_offset_minutes: int = Field(default=0, ge=-720, le=840)
     txns_last_hour: int = Field(default=0, ge=0, le=1_000)
     distance_from_home_km: float = Field(default=0, ge=0, le=25_000)

@@ -42,6 +42,7 @@ def test_risky_purchase_declined_with_three_reasons():
         {"customer_id": "../../etc"},
         {"utc_offset_minutes": 5000},
         {"unexpected_field": 1},
+        {"timestamp": "2026-03-14T18:00:00"},  # no time zone
     ],
 )
 def test_invalid_input_rejected(bad):
