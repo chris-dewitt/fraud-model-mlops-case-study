@@ -69,6 +69,30 @@ IMAGE='ghcr.io/<owner>/<repo>/fraud-api@sha256:<digest>' BUDGET_EMAIL='you@examp
 ./infra/azure/teardown.sh
 ```
 
+### Deployed on Azure
+
+Deployed on 2026-12-28 to Azure Container Apps in `northcentralus` with `infra/azure/deploy.sh`, as a temporary demo. Image: `ghcr.io/chris-dewitt/fraud-model-mlops-case-study/fraud-api@sha256:c49dc5bd1448ef0c7a2933ae4ff43c8816b29bc95bc31ee1a3e53e7b0ccd2c73`, built by CI on `main` and checked with `gh attestation verify` (SLSA v1 provenance). Ingress was HTTPS-only and allow-listed to a single `/32`; 0.25 vCPU / 0.5 GiB, 0 to 3 replicas, with the \$5 budget alert in place.
+
+`scripts/azure_smoke.sh` output:
+
+```
+{"status":"ok","model_version":"v1"}
+{"transaction_id":"demo-0001","model_version":"v1","fraud_probability":0.9665,"decision":"decline","profile_source":"default","top_reasons":[{"feature":"amount_vs_usual","contribution":3.569,"reason":"The amount was higher than you usually spend."},{"feature":"distance_from_home","contribution":1.773,"reason":"The purchase was made far from your usual location."},{"feature":"txns_last_hour","contribution":1.65,"reason":"Several purchases were attempted on your card within the last hour."}]}
+smoke test passed
+```
+
+`profile_source: default` is expected: Redis isn't deployed on Azure, so the API uses its default profile.
+
+Measured with `curl` from one home connection:
+
+| Measurement | Result |
+|---|---|
+| Cold start: first `GET /health` once the app reported 0 replicas (n=1) | HTTP 200, 26.1 s to first byte (TLS done at 0.5 s) |
+| Warm `POST /predict`, total time (n=50, sequential, new TLS connection each request) | 50/50 HTTP 200; p50 145 ms, p95 171 ms, max 203 ms |
+| Warm `POST /predict`, server time (first byte minus TLS done; includes one network round trip) | p50 38 ms, p95 45 ms, max 52 ms |
+
+Most of the warm total is the TLS handshake on each new connection; a client that reuses connections would see roughly the server-time figure. The cold start is the price of scaling to zero.
+
 Deploy to Minikube (needs `minikube` and `kubectl`):
 
 ```bash

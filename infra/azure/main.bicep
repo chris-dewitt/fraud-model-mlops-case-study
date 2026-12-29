@@ -56,11 +56,20 @@ resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = if (enable
   }
 }
 
-resource env 'Microsoft.App/managedEnvironments@2024-03-01' = {
+// API 2026-07-01 is the first that can set environmentMode. Without it, Azure
+// now creates an Express environment, which rejects Multiple revision mode.
+// Bicep may warn that types for this version are unavailable; that is expected.
+#disable-next-line BCP081
+resource env 'Microsoft.App/managedEnvironments@2026-07-01' = {
   name: '${appName}-env'
   location: location
   tags: tags
   properties: {
+    // Consumption profile only: serverless billing, scales to zero, no dedicated compute.
+    environmentMode: 'WorkloadProfiles'
+    workloadProfiles: [
+      { name: 'Consumption', workloadProfileType: 'Consumption' }
+    ]
     // 'azure-monitor' routes logs through diagnostic settings (below), so no
     // workspace shared key ever appears in the template or deployment history.
     // When logging is off, no log configuration at all: nothing is collected or billed.
