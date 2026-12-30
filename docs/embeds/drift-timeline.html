@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twelve weeks of quiet drift</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --series-1: #257de0; --critical: #dc3c3d; --warning: #fbb315;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --series-1: #338ced; --critical: #dc3c3d; --warning: #fbb315;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --series-1: #338ced; --critical: #dc3c3d; --warning: #fbb315;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  background: var(--surface-1); color: var(--text-primary); padding: 16px;
+  font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.wrap { max-width: 980px; margin: 0 auto; position: relative; }
+h2 { font-size: 1.15rem; margin: 0 0 6px; letter-spacing: -0.01em; }
+p { color: var(--text-secondary); margin: 0 0 14px; }
+svg { max-width: 100%; height: auto; display: block; }
+.grid { stroke: var(--grid); stroke-width: 1; }
+.series { fill: none; stroke: var(--series-1); stroke-width: 2;
+          stroke-linejoin: round; stroke-linecap: round; }
+.dot { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
+.ref { stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 2 4; opacity: .85; }
+.ref-lbl { fill: var(--text-secondary); font-size: 10px; }
+.mark-harm { stroke: var(--warning); stroke-width: 2; stroke-dasharray: 5 3; }
+.mark-alert { stroke: var(--critical); stroke-width: 2; stroke-dasharray: 1 3; }
+.mark-lbl { font-size: 11px; font-weight: 600; }
+.mark-lbl.harm { fill: var(--text-primary); }
+.mark-lbl.alert { fill: var(--critical); }
+.panel-title { fill: var(--text-primary); font-size: 12px; font-weight: 600; }
+.tick { fill: var(--text-secondary); font-size: 10px; font-family: var(--mono); }
+.axis-lbl { fill: var(--text-secondary); font-size: 11px; }
+.end-lbl { fill: var(--text-secondary); font-size: 10px; font-family: var(--mono); }
+.end-lbl.strong { fill: var(--text-primary); font-weight: 700; }
+#cross { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 3 3; }
+#tip {
+  position: absolute; pointer-events: none; display: none; z-index: 2;
+  background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--grid); border-radius: 6px; padding: 8px 10px;
+  font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.18); min-width: 150px;
+}
+#tip b { display: block; margin-bottom: 4px; font-size: 11px;
+         text-transform: uppercase; letter-spacing: .06em; color: var(--text-secondary); }
+#tip dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; }
+#tip dt { color: var(--text-secondary); }
+#tip dd { margin: 0; font-family: var(--mono); text-align: right; }
+details { margin-top: 18px; font-size: 0.84rem; color: var(--text-secondary); }
+summary { cursor: pointer; }
+table { border-collapse: collapse; margin-top: 10px; font-size: 0.78rem; }
+th, td { padding: 4px 9px; text-align: right; border-bottom: 1px solid var(--grid);
+         font-family: var(--mono); }
+th { color: var(--text-secondary); font-weight: 600; }
+.note { font-size: 0.84rem; color: var(--text-secondary); margin-top: 16px;
+        border-top: 1px solid var(--grid); padding-top: 12px; }
+.note strong { color: var(--text-primary); }
+button { font: inherit; font-size: 0.8rem; padding: 5px 9px; border-radius: 5px;
+         margin-top: 14px; border: 1px solid var(--grid);
+         background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <h2>Twelve weeks of quiet drift</h2>
+  <p>A card-fraud model in production. The measure that was paged on &mdash;
+  latency &mdash; never left its range. The measures that decided whether a real
+  customer got declined moved from week six, and the one documented threshold
+  did not fire until week nine.</p>
+
+  <svg viewBox="0 0 1056 670" role="img" aria-label="Four stacked panels sharing one week axis, weeks one to twelve. Precision falls from 40.2 percent to 24.6 percent and wrongful declines rise from 2.5 percent to 4.6 percent, both from week six. PSI rises from 0.05 to 0.30 and crosses its documented 0.20 threshold only at week nine. p95 latency stays between 171 and 183 milliseconds against a 250 millisecond service level, never approaching it.">
+<g class="panel" data-panel="precision">
+<text class="panel-title" x="120" y="30" text-anchor="end">Precision</text>
+<line class="grid" x1="132" y1="26.0" x2="892" y2="26.0"/>
+<line class="grid" x1="132" y1="130.0" x2="892" y2="130.0"/>
+<text class="tick" x="120" y="46.0" text-anchor="end">43.4%</text>
+<text class="tick" x="120" y="130.0" text-anchor="end">21.7%</text>
+<line class="mark-harm" x1="477.5" y1="26.0" x2="477.5" y2="130.0"/>
+<line class="mark-alert" x1="684.7" y1="26.0" x2="684.7" y2="130.0"/>
+<polyline class="series" points="132.0,41.2 201.1,43.1 270.2,39.8 339.3,42.7 408.4,44.1 477.5,58.5 546.5,70.5 615.6,84.5 684.7,95.6 753.8,104.2 822.9,110.9 892.0,116.2"/>
+<circle class="dot" cx="132.0" cy="41.2" r="2.6"/>
+<circle class="dot" cx="201.1" cy="43.1" r="2.6"/>
+<circle class="dot" cx="270.2" cy="39.8" r="2.6"/>
+<circle class="dot" cx="339.3" cy="42.7" r="2.6"/>
+<circle class="dot" cx="408.4" cy="44.1" r="2.6"/>
+<circle class="dot" cx="477.5" cy="58.5" r="2.6"/>
+<circle class="dot" cx="546.5" cy="70.5" r="2.6"/>
+<circle class="dot" cx="615.6" cy="84.5" r="2.6"/>
+<circle class="dot" cx="684.7" cy="95.6" r="2.6"/>
+<circle class="dot" cx="753.8" cy="104.2" r="2.6"/>
+<circle class="dot" cx="822.9" cy="110.9" r="2.6"/>
+<circle class="dot" cx="892.0" cy="116.2" r="2.6"/>
+<text class="end-lbl" x="130.0" y="56.2" text-anchor="start">40.2%</text>
+<text class="end-lbl strong" x="892.0" y="107.2" text-anchor="end">24.6%</text>
+</g>
+<g class="panel" data-panel="wrongful_decline_rate">
+<text class="panel-title" x="120" y="192" text-anchor="end">Wrongful declines</text>
+<line class="grid" x1="132" y1="188.0" x2="892" y2="188.0"/>
+<line class="grid" x1="132" y1="292.0" x2="892" y2="292.0"/>
+<text class="tick" x="120" y="208.0" text-anchor="end">5.0%</text>
+<text class="tick" x="120" y="292.0" text-anchor="end">2.0%</text>
+<line class="mark-harm" x1="477.5" y1="188.0" x2="477.5" y2="292.0"/>
+<line class="mark-alert" x1="684.7" y1="188.0" x2="684.7" y2="292.0"/>
+<polyline class="series" points="132.0,277.2 201.1,276.5 270.2,278.2 339.3,276.5 408.4,275.8 477.5,264.9 546.5,255.1 615.6,241.8 684.7,229.8 753.8,219.0 822.9,209.8 892.0,201.8"/>
+<circle class="dot" cx="132.0" cy="277.2" r="2.6"/>
+<circle class="dot" cx="201.1" cy="276.5" r="2.6"/>
+<circle class="dot" cx="270.2" cy="278.2" r="2.6"/>
+<circle class="dot" cx="339.3" cy="276.5" r="2.6"/>
+<circle class="dot" cx="408.4" cy="275.8" r="2.6"/>
+<circle class="dot" cx="477.5" cy="264.9" r="2.6"/>
+<circle class="dot" cx="546.5" cy="255.1" r="2.6"/>
+<circle class="dot" cx="615.6" cy="241.8" r="2.6"/>
+<circle class="dot" cx="684.7" cy="229.8" r="2.6"/>
+<circle class="dot" cx="753.8" cy="219.0" r="2.6"/>
+<circle class="dot" cx="822.9" cy="209.8" r="2.6"/>
+<circle class="dot" cx="892.0" cy="201.8" r="2.6"/>
+<text class="end-lbl" x="130.0" y="292.2" text-anchor="start">2.5%</text>
+<text class="end-lbl strong" x="892.0" y="192.8" text-anchor="end">4.6%</text>
+</g>
+<g class="panel" data-panel="psi">
+<text class="panel-title" x="120" y="354" text-anchor="end">PSI (input drift)</text>
+<line class="grid" x1="132" y1="350.0" x2="892" y2="350.0"/>
+<line class="grid" x1="132" y1="454.0" x2="892" y2="454.0"/>
+<text class="tick" x="120" y="370.0" text-anchor="end">0.35</text>
+<text class="tick" x="120" y="454.0" text-anchor="end">0.00</text>
+<line class="ref" x1="132" y1="394.0" x2="892" y2="394.0"/>
+<text class="ref-lbl" x="898" y="398.0">documented threshold 0.20</text>
+<line class="mark-harm" x1="477.5" y1="350.0" x2="477.5" y2="454.0"/>
+<line class="mark-alert" x1="684.7" y1="350.0" x2="684.7" y2="454.0"/>
+<polyline class="series" points="132.0,439.0 201.1,442.0 270.2,436.0 339.3,439.0 408.4,433.0 477.5,421.0 546.5,409.0 615.6,400.0 684.7,388.0 753.8,379.0 822.9,373.0 892.0,364.0"/>
+<circle class="dot" cx="132.0" cy="439.0" r="2.6"/>
+<circle class="dot" cx="201.1" cy="442.0" r="2.6"/>
+<circle class="dot" cx="270.2" cy="436.0" r="2.6"/>
+<circle class="dot" cx="339.3" cy="439.0" r="2.6"/>
+<circle class="dot" cx="408.4" cy="433.0" r="2.6"/>
+<circle class="dot" cx="477.5" cy="421.0" r="2.6"/>
+<circle class="dot" cx="546.5" cy="409.0" r="2.6"/>
+<circle class="dot" cx="615.6" cy="400.0" r="2.6"/>
+<circle class="dot" cx="684.7" cy="388.0" r="2.6"/>
+<circle class="dot" cx="753.8" cy="379.0" r="2.6"/>
+<circle class="dot" cx="822.9" cy="373.0" r="2.6"/>
+<circle class="dot" cx="892.0" cy="364.0" r="2.6"/>
+<text class="end-lbl" x="130.0" y="454.0" text-anchor="start">0.05</text>
+<text class="end-lbl strong" x="892.0" y="355.0" text-anchor="end">0.30</text>
+</g>
+<g class="panel" data-panel="p95_latency_ms">
+<text class="panel-title" x="120" y="516" text-anchor="end">p95 latency</text>
+<line class="grid" x1="132" y1="512.0" x2="892" y2="512.0"/>
+<line class="grid" x1="132" y1="616.0" x2="892" y2="616.0"/>
+<text class="tick" x="120" y="532.0" text-anchor="end">264 ms</text>
+<text class="tick" x="120" y="616.0" text-anchor="end">157 ms</text>
+<line class="ref" x1="132" y1="525.8" x2="892" y2="525.8"/>
+<text class="ref-lbl" x="898" y="529.8">SLA 250 ms</text>
+<line class="mark-harm" x1="477.5" y1="512.0" x2="477.5" y2="616.0"/>
+<line class="mark-alert" x1="684.7" y1="512.0" x2="684.7" y2="616.0"/>
+<polyline class="series" points="132.0,601.3 201.1,599.3 270.2,602.2 339.3,598.4 408.4,600.3 477.5,599.3 546.5,597.4 615.6,596.4 684.7,595.5 753.8,593.5 822.9,592.6 892.0,590.6"/>
+<circle class="dot" cx="132.0" cy="601.3" r="2.6"/>
+<circle class="dot" cx="201.1" cy="599.3" r="2.6"/>
+<circle class="dot" cx="270.2" cy="602.2" r="2.6"/>
+<circle class="dot" cx="339.3" cy="598.4" r="2.6"/>
+<circle class="dot" cx="408.4" cy="600.3" r="2.6"/>
+<circle class="dot" cx="477.5" cy="599.3" r="2.6"/>
+<circle class="dot" cx="546.5" cy="597.4" r="2.6"/>
+<circle class="dot" cx="615.6" cy="596.4" r="2.6"/>
+<circle class="dot" cx="684.7" cy="595.5" r="2.6"/>
+<circle class="dot" cx="753.8" cy="593.5" r="2.6"/>
+<circle class="dot" cx="822.9" cy="592.6" r="2.6"/>
+<circle class="dot" cx="892.0" cy="590.6" r="2.6"/>
+<text class="end-lbl" x="130.0" y="616.3" text-anchor="start">172 ms</text>
+<text class="end-lbl strong" x="892.0" y="581.6" text-anchor="end">183 ms</text>
+</g>
+<text class="tick" x="132.0" y="640" text-anchor="middle">1</text>
+<text class="tick" x="201.1" y="640" text-anchor="middle">2</text>
+<text class="tick" x="270.2" y="640" text-anchor="middle">3</text>
+<text class="tick" x="339.3" y="640" text-anchor="middle">4</text>
+<text class="tick" x="408.4" y="640" text-anchor="middle">5</text>
+<text class="tick" x="477.5" y="640" text-anchor="middle">6</text>
+<text class="tick" x="546.5" y="640" text-anchor="middle">7</text>
+<text class="tick" x="615.6" y="640" text-anchor="middle">8</text>
+<text class="tick" x="684.7" y="640" text-anchor="middle">9</text>
+<text class="tick" x="753.8" y="640" text-anchor="middle">10</text>
+<text class="tick" x="822.9" y="640" text-anchor="middle">11</text>
+<text class="tick" x="892.0" y="640" text-anchor="middle">12</text>
+<text class="axis-lbl" x="512" y="658" text-anchor="middle">week in production</text>
+<text class="mark-lbl harm" x="477.5" y="16" text-anchor="middle">week 6: five measures move together</text>
+<text class="mark-lbl alert" x="692.7" y="658" text-anchor="start">week 9: the one documented threshold fires</text>
+<rect id="hit" x="132" y="26" width="760" height="600" fill="transparent"/>
+<line id="cross" x1="0" y1="26" x2="0" y2="626" style="display:none"/>
+  </svg>
+  <div id="tip" role="status" aria-live="off"></div>
+
+  <details>
+    <summary>Table of the same twelve weeks</summary>
+    <table><thead><tr><th>Week</th><th>Precision</th><th>Wrongful declines</th><th>PSI (input drift)</th><th>p95 latency</th></tr></thead><tbody><tr><td>1</td><td>40.2%</td><td>2.5%</td><td>0.05</td><td>172 ms</td></tr><tr><td>2</td><td>39.8%</td><td>2.5%</td><td>0.04</td><td>174 ms</td></tr><tr><td>3</td><td>40.5%</td><td>2.4%</td><td>0.06</td><td>171 ms</td></tr><tr><td>4</td><td>39.9%</td><td>2.5%</td><td>0.05</td><td>175 ms</td></tr><tr><td>5</td><td>39.6%</td><td>2.5%</td><td>0.07</td><td>173 ms</td></tr><tr><td>6</td><td>36.6%</td><td>2.8%</td><td>0.11</td><td>174 ms</td></tr><tr><td>7</td><td>34.1%</td><td>3.1%</td><td>0.15</td><td>176 ms</td></tr><tr><td>8</td><td>31.2%</td><td>3.5%</td><td>0.18</td><td>177 ms</td></tr><tr><td>9</td><td>28.9%</td><td>3.8%</td><td>0.22</td><td>178 ms</td></tr><tr><td>10</td><td>27.1%</td><td>4.1%</td><td>0.25</td><td>180 ms</td></tr><tr><td>11</td><td>25.7%</td><td>4.4%</td><td>0.27</td><td>181 ms</td></tr><tr><td>12</td><td>24.6%</td><td>4.6%</td><td>0.30</td><td>183 ms</td></tr></tbody></table>
+  </details>
+
+  <p class="note"><strong>Why three weeks apart.</strong> PSI summarises
+  <em>input</em> drift, which lags the harm: customers felt it in precision and
+  wrongful declines first. PSI was logged but never alerted on, so it sat above
+  its threshold for four weeks with nobody looking, and paging covered
+  infrastructure only. The scenario and all data are synthetic, built for this
+  case study.</p>
+
+  <button type="button" id="theme">Toggle theme</button>
+</div>
+</div>
+<script id="rows" type="application/json">[{"week":1,"precision_fmt":"40.2%","wrongful_decline_rate_fmt":"2.5%","psi_fmt":"0.05","p95_latency_ms_fmt":"172 ms"},{"week":2,"precision_fmt":"39.8%","wrongful_decline_rate_fmt":"2.5%","psi_fmt":"0.04","p95_latency_ms_fmt":"174 ms"},{"week":3,"precision_fmt":"40.5%","wrongful_decline_rate_fmt":"2.4%","psi_fmt":"0.06","p95_latency_ms_fmt":"171 ms"},{"week":4,"precision_fmt":"39.9%","wrongful_decline_rate_fmt":"2.5%","psi_fmt":"0.05","p95_latency_ms_fmt":"175 ms"},{"week":5,"precision_fmt":"39.6%","wrongful_decline_rate_fmt":"2.5%","psi_fmt":"0.07","p95_latency_ms_fmt":"173 ms"},{"week":6,"precision_fmt":"36.6%","wrongful_decline_rate_fmt":"2.8%","psi_fmt":"0.11","p95_latency_ms_fmt":"174 ms"},{"week":7,"precision_fmt":"34.1%","wrongful_decline_rate_fmt":"3.1%","psi_fmt":"0.15","p95_latency_ms_fmt":"176 ms"},{"week":8,"precision_fmt":"31.2%","wrongful_decline_rate_fmt":"3.5%","psi_fmt":"0.18","p95_latency_ms_fmt":"177 ms"},{"week":9,"precision_fmt":"28.9%","wrongful_decline_rate_fmt":"3.8%","psi_fmt":"0.22","p95_latency_ms_fmt":"178 ms"},{"week":10,"precision_fmt":"27.1%","wrongful_decline_rate_fmt":"4.1%","psi_fmt":"0.25","p95_latency_ms_fmt":"180 ms"},{"week":11,"precision_fmt":"25.7%","wrongful_decline_rate_fmt":"4.4%","psi_fmt":"0.27","p95_latency_ms_fmt":"181 ms"},{"week":12,"precision_fmt":"24.6%","wrongful_decline_rate_fmt":"4.6%","psi_fmt":"0.30","p95_latency_ms_fmt":"183 ms"}]</script>
+<script>
+(function () {
+  "use strict";
+  var rows = JSON.parse(document.getElementById("rows").textContent);
+  var svg = document.querySelector("svg");
+  var hit = document.getElementById("hit");
+  var cross = document.getElementById("cross");
+  var tip = document.getElementById("tip");
+  var wrap = document.querySelector(".wrap");
+  var LEFT = 132, PLOT_W = 760;
+  var wMin = rows[0].week, wMax = rows[rows.length - 1].week;
+  var FIELDS = [["precision","Precision"],["wrongful_decline_rate","Wrongful declines"],["psi","PSI (input drift)"],["p95_latency_ms","p95 latency"]];
+
+  function nearest(viewX) {
+    var t = (viewX - LEFT) / PLOT_W;
+    var week = Math.round(wMin + t * (wMax - wMin));
+    return rows[Math.max(0, Math.min(rows.length - 1, week - wMin))];
+  }
+
+  function show(evt) {
+    var box = svg.getBoundingClientRect();
+    var scale = box.width / svg.viewBox.baseVal.width;
+    var viewX = (evt.clientX - box.left) / scale;
+    var row = nearest(viewX);
+    var x = LEFT + (row.week - wMin) / (wMax - wMin) * PLOT_W;
+    cross.setAttribute("x1", x); cross.setAttribute("x2", x);
+    cross.style.display = "";
+    var html = "<b>week " + row.week + "</b><dl>";
+    FIELDS.forEach(function (f) { html += "<dt>" + f[1] + "</dt><dd>" + row[f[0] + "_fmt"] + "</dd>"; });
+    tip.innerHTML = html + "</dl>";
+    tip.style.display = "block";
+    var left = x * scale + 14;
+    if (left + tip.offsetWidth > box.width) left = x * scale - tip.offsetWidth - 14;
+    tip.style.left = Math.max(0, left) + "px";
+    tip.style.top = Math.max(0, evt.clientY - box.top - tip.offsetHeight / 2) + "px";
+  }
+
+  function hide() { cross.style.display = "none"; tip.style.display = "none"; }
+
+  hit.addEventListener("pointermove", show);
+  hit.addEventListener("pointerleave", hide);
+  svg.addEventListener("pointerleave", hide);
+
+  document.getElementById("theme").addEventListener("click", function () {
+    var now = document.documentElement.getAttribute("data-theme");
+    document.documentElement.setAttribute("data-theme", now === "dark" ? "light" : "dark");
+  });
+})();
+</script>
+</body>
+</html>
