@@ -58,10 +58,8 @@ class Panel(NamedTuple):
 PANELS = (
     Panel("precision", "Precision", "", True, None, ""),
     Panel("wrongful_decline_rate", "Wrongful declines", "", True, None, ""),
-    Panel("psi", "PSI (input drift)", "", False, PSI_THRESHOLD,
-          f"documented threshold {PSI_THRESHOLD:.2f}"),
-    Panel("p95_latency_ms", "p95 latency", "ms", False, float(LATENCY_SLA_MS),
-          f"SLA {LATENCY_SLA_MS} ms"),
+    Panel("psi", "PSI (input drift)", "", False, PSI_THRESHOLD, f"documented threshold {PSI_THRESHOLD:.2f}"),
+    Panel("p95_latency_ms", "p95 latency", "ms", False, float(LATENCY_SLA_MS), f"SLA {LATENCY_SLA_MS} ms"),
 )
 
 
@@ -142,8 +140,7 @@ def build_svg(rows: list[dict[str, float]]) -> tuple[str, int]:
         # Baseline and top hairlines only: a full grid competes with the data.
         for edge in (top, bottom):
             parts.append(
-                f'<line class="grid" x1="{LEFT}" y1="{edge:.1f}" '
-                f'x2="{LEFT + PLOT_W}" y2="{edge:.1f}"/>'
+                f'<line class="grid" x1="{LEFT}" y1="{edge:.1f}" x2="{LEFT + PLOT_W}" y2="{edge:.1f}"/>'
             )
         parts.append(
             f'<text class="tick" x="{LEFT - 12:.0f}" y="{top + 20:.1f}" '
@@ -156,13 +153,10 @@ def build_svg(rows: list[dict[str, float]]) -> tuple[str, int]:
 
         if panel.reference is not None:
             ry = y_of(panel.reference)
-            parts.append(
-                f'<line class="ref" x1="{LEFT}" y1="{ry:.1f}" '
-                f'x2="{LEFT + PLOT_W}" y2="{ry:.1f}"/>'
-            )
+            parts.append(f'<line class="ref" x1="{LEFT}" y1="{ry:.1f}" x2="{LEFT + PLOT_W}" y2="{ry:.1f}"/>')
             parts.append(
                 f'<text class="ref-lbl" x="{LEFT + PLOT_W + 6:.0f}" y="{ry + 4:.1f}">'
-                f'{panel.reference_label}</text>'
+                f"{panel.reference_label}</text>"
             )
 
         # The two marked weeks, distinguished by dash pattern and label, never
@@ -170,8 +164,7 @@ def build_svg(rows: list[dict[str, float]]) -> tuple[str, int]:
         for week, cls in ((HARM_WEEK, "mark-harm"), (THRESHOLD_WEEK, "mark-alert")):
             mx = x_of(week)
             parts.append(
-                f'<line class="{cls}" x1="{mx:.1f}" y1="{top:.1f}" '
-                f'x2="{mx:.1f}" y2="{bottom:.1f}"/>'
+                f'<line class="{cls}" x1="{mx:.1f}" y1="{top:.1f}" x2="{mx:.1f}" y2="{bottom:.1f}"/>'
             )
 
         points = " ".join(f"{x_of(int(r['week'])):.1f},{y_of(r[panel.key]):.1f}" for r in rows)
@@ -185,12 +178,12 @@ def build_svg(rows: list[dict[str, float]]) -> tuple[str, int]:
         parts.append(
             f'<text class="end-lbl" x="{x_of(w_min) - 2:.1f}" '
             f'y="{y_of(first[panel.key]) + 15:.1f}" text-anchor="start">'
-            f'{fmt(first[panel.key], panel)}</text>'
+            f"{fmt(first[panel.key], panel)}</text>"
         )
         parts.append(
             f'<text class="end-lbl strong" x="{x_of(w_max):.1f}" '
             f'y="{y_of(last[panel.key]) - 9:.1f}" text-anchor="end">'
-            f'{fmt(last[panel.key], panel)}</text>'
+            f"{fmt(last[panel.key], panel)}</text>"
         )
         parts.append("</g>")
 
@@ -198,8 +191,7 @@ def build_svg(rows: list[dict[str, float]]) -> tuple[str, int]:
     for row in rows:
         week = int(row["week"])
         parts.append(
-            f'<text class="tick" x="{x_of(week):.1f}" y="{axis_y:.0f}" '
-            f'text-anchor="middle">{week}</text>'
+            f'<text class="tick" x="{x_of(week):.1f}" y="{axis_y:.0f}" text-anchor="middle">{week}</text>'
         )
     parts.append(
         f'<text class="axis-lbl" x="{LEFT + PLOT_W / 2:.0f}" y="{axis_y + 18:.0f}" '
@@ -213,13 +205,16 @@ def build_svg(rows: list[dict[str, float]]) -> tuple[str, int]:
     parts.append(
         f'<text class="mark-lbl alert" x="{x_of(THRESHOLD_WEEK) + 8:.1f}" '
         f'y="{axis_y + 18:.0f}" text-anchor="start">'
-        f'week {THRESHOLD_WEEK}: the one documented threshold fires</text>'
+        f"week {THRESHOLD_WEEK}: the one documented threshold fires</text>"
     )
 
-    parts.append(f'<rect id="hit" x="{LEFT}" y="{TOP}" width="{PLOT_W}" '
-                 f'height="{total_h - TOP - GAP + 10:.0f}" fill="transparent"/>')
-    parts.append(f'<line id="cross" x1="0" y1="{TOP}" x2="0" '
-                 f'y2="{total_h - GAP + 10:.0f}" style="display:none"/>')
+    parts.append(
+        f'<rect id="hit" x="{LEFT}" y="{TOP}" width="{PLOT_W}" '
+        f'height="{total_h - TOP - GAP + 10:.0f}" fill="transparent"/>'
+    )
+    parts.append(
+        f'<line id="cross" x1="0" y1="{TOP}" x2="0" y2="{total_h - GAP + 10:.0f}" style="display:none"/>'
+    )
 
     return "\n".join(parts), int(total_h - GAP + 54)
 
@@ -391,10 +386,7 @@ def build_table(rows: list[dict[str, float]]) -> str:
     for row in rows:
         cells = "".join(f"<td>{fmt(row[p.key], p)}</td>" for p in PANELS)
         body.append(f"<tr><td>{int(row['week'])}</td>{cells}</tr>")
-    return (
-        f"<table><thead><tr><th>Week</th>{head}</tr></thead>"
-        f"<tbody>{''.join(body)}</tbody></table>"
-    )
+    return f"<table><thead><tr><th>Week</th>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>"
 
 
 def render(rows: list[dict[str, float]]) -> str:
@@ -431,8 +423,9 @@ def render(rows: list[dict[str, float]]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true",
-                        help="fail if the committed chart drifted from the data")
+    parser.add_argument(
+        "--check", action="store_true", help="fail if the committed chart drifted from the data"
+    )
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args(argv)
 
